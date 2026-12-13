@@ -1,18 +1,20 @@
 <p align="center">
-  <img src="docs/locandina.jpg" alt="Locandina di Neon Lander" width="420">
+  <img src="docs/locandina.jpg" alt="Neon Lander poster" width="420">
 </p>
 
 # Neon Lander
 
-**Un gioco arcade di atterraggio per PSP, tutto luci al neon.**
+**English** · [Italiano](README.it.md)
 
-Sei ai comandi di un piccolo modulo spaziale e hai un solo obiettivo: posarti
-sulla base, piano e dritto, prima che finisca il carburante. Sembra facile.
-Poi arrivano le montagne a picco, le gole strette, le grotte, i droni di pattuglia,
-le mine che ti inseguono e le torrette che ti prendono di mira.
+**An arcade landing game for the PSP, all neon lights.**
 
-Ogni atterraggio è il punto di partenza del livello successivo: il viaggio non si
-interrompe mai, e ogni partita è un pianeta nuovo da scoprire.
+You pilot a small space module with one goal: touch down on the landing pad, slow
+and level, before your fuel runs out. Sounds easy. Then come the sheer mountains,
+the narrow gorges, the caves, the patrol drones, the mines that chase you and the
+turrets that lock on to you.
+
+Every landing is the starting point of the next level: the journey never stops,
+and every run is a new planet to explore.
 
 <p align="center">
   <img src="docs/screenshots/01_titolo.png" width="48%">
@@ -23,86 +25,89 @@ interrompe mai, e ogni partita è un pianeta nuovo da scoprire.
   <img src="docs/screenshots/06_atterraggio.png" width="48%">
 </p>
 
-## Il gioco
+## The game
 
-- **Un viaggio senza fine.** I livelli sono sempre diversi e sempre più duri:
-  vette altissime, canyon, altopiani e basi nascoste in caverna.
-- **Scegli il rischio.** In ogni livello ci sono tre basi: la verde è facile, la gialla
-  vale il doppio, la rossa il triplo, con più punti e più carburante. Se sei in
-  difficoltà puoi posarti piano su qualsiasi terreno e riprendere fiato.
-- **Cieli sempre più ostili.** Droni, mine magnetiche, cacciatori che sparano e
-  torrette di terra: a ogni livello ce ne sono di più.
-- **Bonus lungo la rotta.** Insegui la stella arcobaleno per una vita in più,
-  raccogli carburante, scudi, ammortizzatori per gli atterraggi bruschi e bombe che
-  spazzano via i nemici con un'onda d'urto.
-- **Armi tutte tue.** Trova la torretta di bordo, che mira da sola, e lo scudo
-  orbitale, che respinge i colpi. Più punti fai, più diventano potenti.
-- **Sei navicelle da sbloccare**, ognuna con la sua forma e il suo colore.
-- **Normale o Hardcore**: nella prima riparti dal livello in cui hai perso, nella
-  seconda ogni game over ti riporta al livello 1. Batti il record, il livello massimo
-  e la serie più lunga.
-- **Studia la mappa** prima di partire per scegliere la rotta migliore.
-- **Colonna sonora space-techno** ed effetti sonori creati in tempo reale, con
-  musica, icona e sfondo anche nel menu della PSP.
+- **An endless journey.** Levels are always different and always tougher:
+  towering peaks, canyons, plateaus and landing pads hidden inside caves.
+- **Pick your risk.** Every level has three pads: green is easy, yellow is worth
+  double, red is worth triple, with more points and more fuel. In trouble? Set down
+  gently on any ground and catch your breath.
+- **Ever more hostile skies.** Drones, magnetic mines, hunters that shoot back and
+  ground turrets: every level brings more of them.
+- **Power-ups along the way.** Chase the rainbow star for an extra life, grab fuel,
+  shields, shock absorbers for rough landings and bombs that wipe out enemies
+  with a shockwave.
+- **Weapons of your own.** Find the on-board turret, which aims by itself, and the
+  orbital shield, which bounces shots back. The more points you score, the
+  stronger they get.
+- **Six ships to unlock**, each with its own shape and colour.
+- **Normal or Hardcore**: in Normal you restart from the level where you lost, in
+  Hardcore every game over sends you back to level 1. Beat your high score, your
+  best level and your longest run.
+- **Study the map** before taking off to plan the best route.
+- **Space-techno soundtrack** and sound effects generated in real time, with music,
+  icon and background in the PSP menu too.
 
-## Comandi
+The game's texts are in Italian.
 
-| Tasto | Azione |
+## Controls
+
+| Button | Action |
 |---|---|
-| Sinistra / Destra o analogico | Ruota |
-| X | Propulsore |
-| Quadrato | Spinta fine |
-| O | Bomba |
-| Triangolo | Studio della mappa (frecce per scorrere) |
-| Start | Pausa |
+| Left / Right or analog stick | Rotate |
+| Cross | Main thruster |
+| Square | Fine thrust |
+| Circle | Bomb |
+| Triangle | Study the map (arrows to scroll) |
+| Start | Pause |
 
-Nel menu: Sinistra/Destra sceglie la navicella, Su/Giù la modalità, L/R il livello di partenza.
+On the title screen: Left/Right picks the ship, Up/Down the mode, L/R the starting level.
 
-## Installazione
+## Installation
 
-Serve una PSP con custom firmware (provato su 6.xx).
+You need a PSP with custom firmware (tested on 6.xx).
 
-1. Scarica l'ultima versione dalla pagina [Releases](https://github.com/poty87/neon-lander-psp/releases).
-2. Estrai lo zip nella radice della Memory Stick: il gioco finisce in `PSP/GAME/NEON/EBOOT.PBP`.
-3. Avvialo dal menu Gioco della PSP.
+1. Download the latest version from the [Releases](https://github.com/poty87/neon-lander-psp/releases) page.
+2. Extract the zip to the root of the Memory Stick: the game goes to `PSP/GAME/NEON/EBOOT.PBP`.
+3. Launch it from the PSP's Game menu.
 
-Funziona anche sull'emulatore PPSSPP: basta aprire `EBOOT.PBP`.
+It also runs on the PPSSPP emulator: just open `EBOOT.PBP`.
 
-## Per sviluppatori
+## For developers
 
-### Compilazione
+### Building
 
-Richiede il [PSPSDK / pspdev](https://github.com/pspdev/pspdev) e `bash`.
+Requires the [PSPSDK / pspdev](https://github.com/pspdev/pspdev) and `bash`.
 
 ```sh
 bash build.sh                              # EBOOT.PBP
-EXTRA_CFLAGS=-DNL_DEBUG bash build.sh      # build di debug (scelta livelli 1-20, tasti di test)
-bash build_prx.sh neonlander.prx           # PRX da avviare con PSPLink
+EXTRA_CFLAGS=-DNL_DEBUG bash build.sh      # debug build (level select 1-20, test keys)
+bash build_prx.sh neonlander.prx           # PRX to run through PSPLink
 ```
 
-`PSPDEV` indica dove si trova pspdev (predefinito `C:/pspdev`).
+`PSPDEV` points to the pspdev install (default `C:/pspdev`).
 
-Opzioni utili: `-DNL_PROF` mostra a schermo i tempi di CPU e GPU di ogni fotogramma,
-`-DNL_SOFTTEST` toglie i limiti di velocità di atterraggio, `-DNL_GOD` rende la
-navicella indistruttibile (usata per gli screenshot).
+Useful flags: `-DNL_PROF` shows per-frame CPU and GPU timings on screen,
+`-DNL_SOFTTEST` lifts the landing speed limits, `-DNL_GOD` makes the ship
+indestructible (used for the screenshots).
 
-### Struttura
+### Layout
 
-| File | Contenuto |
+| File | Contents |
 |---|---|
-| `main.c` | gioco, generazione dei livelli, rendering con sceGu |
-| `audio.c` / `audio.h` | sintetizzatore: musica ed effetti in tempo reale |
-| `title_tex.h` | logo e sottotitolo come texture (generati da `tools/title`) |
-| `ICON0.PNG`, `PIC1.PNG`, `SND0.AT3` | icona, sfondo e musica del menu XMB |
-| `tools/` | test audio su PC, render della musica del menu, generatore del logo |
+| `main.c` | game, level generation, sceGu rendering |
+| `audio.c` / `audio.h` | synthesizer: real-time music and sound effects |
+| `title_tex.h` | logo and subtitle as textures (generated by `tools/title`) |
+| `ICON0.PNG`, `PIC1.PNG`, `SND0.AT3` | XMB menu icon, background and music |
+| `tools/` | PC audio test, menu music renderer, logo generator |
 
-## Crediti
+## Credits
 
-Logo e locandina usano i font [Orbitron](https://fonts.google.com/specimen/Orbitron) e
-[Silkscreen](https://fonts.google.com/specimen/Silkscreen) (SIL Open Font License).
-La musica del menu è stata convertita in ATRAC3 con
+The logo and poster use the [Orbitron](https://fonts.google.com/specimen/Orbitron) and
+[Silkscreen](https://fonts.google.com/specimen/Silkscreen) fonts (SIL Open Font License).
+The menu music was converted to ATRAC3 with
 [atracdenc](https://github.com/dcherednik/atracdenc).
 
-## Licenza
+## License
 
 [MIT](LICENSE)
