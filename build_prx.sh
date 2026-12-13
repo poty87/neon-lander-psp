@@ -13,7 +13,7 @@ psp-gcc $CF -c -o main.o main.c
 psp-gcc $CF -ffast-math -c -o audio.o audio.c
 psp-gcc main.o audio.o $PSPDEV/psp/sdk/lib/prxexports.o -o neonlander_prx.elf $LIB \
     -specs=$PSPDEV/psp/sdk/lib/prxspecs -Wl,-q,-T$PSPDEV/psp/sdk/lib/linkfile.prx \
-    -lpspgu -lpspge -lpspdisplay -lpspctrl -lpsppower -lpspaudio -lm
+    -lpspgu -lpspge -lpspdisplay -lpspctrl -lpsppower -lpsputility -lpspaudio -lm
 psp-fixup-imports neonlander_prx.elf
 psp-prxgen neonlander_prx.elf "$OUT"
 echo "PRX OK: $OUT"

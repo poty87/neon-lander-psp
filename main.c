@@ -17,6 +17,7 @@
 #include <pspgu.h>
 #include <psppower.h>
 #include <pspiofilemgr.h>
+#include <psputility.h>
 #include <stdio.h>
 #include <string.h>
 #include <math.h>
@@ -140,7 +141,13 @@ static unsigned char __attribute__((aligned(16))) texGlow[64 * 64];
 static unsigned char __attribute__((aligned(16))) texFont[128 * 64];
 static void *vtGlow, *vtFont;
 #include "title_tex.h"                /* logo NEON LANDER e sottotitolo della locandina */
-static void *vtTT, *vtTTG, *vtTS, *vtTSG;
+static void *vtTT, *vtTTG, *vtTS[2], *vtTSG[2];   /* sottotitolo: [0] italiano, [1] inglese */
+
+/* testi del gioco: lang.h e' generato da tools/lang (it.json, en.json) */
+#include "lang.h"
+enum { LANG_IT, LANG_EN };
+static int lang = LANG_EN;
+#define T(id) (STR[lang][id])
 static unsigned *vClut;
 
 enum { TX_NONE, TX_GLOW, TX_FONT, TX_TT, TX_TTG, TX_TS, TX_TSG };
@@ -185,7 +192,7 @@ static void setState(int tx, int bl) {
 #endif
             } else {
                 int h = (tx == TX_TT || tx == TX_TTG) ? 128 : 32;
-                void *pt = tx == TX_TT ? vtTT : (tx == TX_TTG ? vtTTG : (tx == TX_TS ? vtTS : vtTSG));
+                void *pt = tx == TX_TT ? vtTT : (tx == TX_TTG ? vtTTG : (tx == TX_TS ? vtTS[lang] : vtTSG[lang]));
                 sceGuTexImage(0, 512, h, 512, pt);
                 if (tx == TX_TS) sceGuTexFilter(GU_NEAREST, GU_NEAREST);   /* font a pixel: nitido */
                 else sceGuTexFilter(GU_LINEAR, GU_LINEAR);
@@ -444,12 +451,16 @@ static void uploadTextures(void) {
     swizzleT8((unsigned char *)vtFont, texFont, 128, 64);
     vtTT = guGetStaticVramTexture(512, 128, GU_PSM_T8);
     vtTTG = guGetStaticVramTexture(512, 128, GU_PSM_T8);
-    vtTS = guGetStaticVramTexture(512, 32, GU_PSM_T8);
-    vtTSG = guGetStaticVramTexture(512, 32, GU_PSM_T8);
+    for (i = 0; i < 2; i++) {
+        vtTS[i] = guGetStaticVramTexture(512, 32, GU_PSM_T8);
+        vtTSG[i] = guGetStaticVramTexture(512, 32, GU_PSM_T8);
+    }
     swizzleT8((unsigned char *)vtTT, TT_CORE, 512, 128);
     swizzleT8((unsigned char *)vtTTG, TT_GLOW, 512, 128);
-    swizzleT8((unsigned char *)vtTS, TS_CORE, 512, 32);
-    swizzleT8((unsigned char *)vtTSG, TS_GLOW, 512, 32);
+    swizzleT8((unsigned char *)vtTS[0], TS_CORE, 512, 32);
+    swizzleT8((unsigned char *)vtTSG[0], TS_GLOW, 512, 32);
+    swizzleT8((unsigned char *)vtTS[1], TS_CORE_EN, 512, 32);
+    swizzleT8((unsigned char *)vtTSG[1], TS_GLOW_EN, 512, 32);
     for (i = 0; i < 256; i++) vClut[i] = RGBA(255, 255, 255, i);
     sceKernelDcacheWritebackAll();
 }
@@ -1086,7 +1097,7 @@ static float genLevel(int L, unsigned seed, int carry) {
 /* ==========================================================================
  * STATO DI GIOCO
  * ========================================================================== */
-enum { ST_TITLE, ST_INTRO, ST_PLAY, ST_PAUSE, ST_LANDED, ST_CRASH, ST_GAMEOVER, ST_STUDY };
+enum { ST_TITLE, ST_INTRO, ST_PLAY, ST_PAUSE, ST_LANDED, ST_CRASH, ST_GAMEOVER, ST_STUDY, ST_SETTINGS };
 static int state, stateT;
 static unsigned tick;
 
@@ -1213,6 +1224,7 @@ static int shipUnlocked(int i) {
     return totalPts >= SHIPS[i].unlock;
 #endif
 }
+static const char *shipName(int i) { return T(S_SHIP_0 + i); }
 #define SHIP_SEG (SHIPS[curShip].seg)
 #define SHIP_NSEG (SHIPS[curShip].nseg)
 static unsigned hueCol(float h, int a);
@@ -1250,11 +1262,22 @@ static unsigned recCheck(const RecData3 *r) { return r->score ^ (r->level * 7u) 
 static unsigned recCheck4(const RecData4 *r) {
     return r->score ^ (r->level * 7u) ^ (r->total * 13u) ^ (r->ship * 31u) ^ (r->streak * 61u) ^ 0x3C3CC3C3u;
 }
+/* lingua: finche' non la scegli nelle impostazioni segue quella della PSP
+ * (italiano se la console e' in italiano, altrimenti inglese) */
+static int langSaved;
+static void systemLang(void) {
+    int v = 0;
+    if (sceUtilityGetSystemParamInt(PSP_SYSTEMPARAM_ID_INT_LANGUAGE, &v) >= 0 && v == PSP_SYSTEMPARAM_LANGUAGE_ITALIAN)
+        lang = LANG_IT;
+    else lang = LANG_EN;
+}
 static void loadRecord(void) {
     union { RecData4 r4; RecData3 r3; RecData r1; } u;
     int n;
     SceUID f = sceIoOpen(savePath, PSP_O_RDONLY, 0);
     recScore = 0; recLevel = 0; totalPts = 0; curShip = 0; recStreak = 0;
+    langSaved = 0;
+    systemLang();
     if (f < 0) return;
     memset(&u, 0, sizeof(u));
     n = sceIoRead(f, &u, sizeof(u));
@@ -1263,6 +1286,7 @@ static void loadRecord(void) {
         curShip = (int)(u.r4.ship & 0xFFu) < NSHIPS ? (int)(u.r4.ship & 0xFFu) : 0;
         hardcore = (int)((u.r4.ship >> 8) & 1u);
         startLevel = (int)(u.r4.ship >> 16);
+        if ((u.r4.ship >> 9) & 3u) { lang = (int)((u.r4.ship >> 9) & 3u) - 1; langSaved = 1; }
         if (startLevel < 1) startLevel = 1;
         recStreak = (int)u.r4.streak;
     } else if (n == (int)sizeof(RecData3) && u.r3.magic == REC_MAGIC3 && u.r3.check == recCheck(&u.r3)) {
@@ -1274,6 +1298,7 @@ static void loadRecord(void) {
     }
     if (!shipUnlocked(curShip)) curShip = 0;
     selShip = curShip;
+    if (lang < 0 || lang >= NLANG) lang = LANG_EN;
     sceIoClose(f);
 }
 static void saveRecord(void) {
@@ -1281,7 +1306,8 @@ static void saveRecord(void) {
     SceUID f;
     rd.magic = REC_MAGIC4; rd.score = (unsigned)recScore; rd.level = (unsigned)recLevel;
     rd.total = (unsigned)totalPts; rd.streak = (unsigned)recStreak;
-    rd.ship = (unsigned)curShip | ((unsigned)hardcore << 8) | ((unsigned)startLevel << 16);
+    rd.ship = (unsigned)curShip | ((unsigned)hardcore << 8) | ((unsigned)startLevel << 16) |
+              (langSaved ? (unsigned)(lang + 1) << 9 : 0u);
     rd.check = recCheck4(&rd);
     f = sceIoOpen(savePath, PSP_O_WRONLY | PSP_O_CREAT | PSP_O_TRUNC, 0777);
     if (f < 0) return;
@@ -1485,9 +1511,9 @@ static void doLand(int pi) {
     fuel += (float)refuel; if (fuel > 100.0f) fuel = 100.0f;
     shY = p->y - 9.0f; shVX = 0.0f; shVY = 0.0f; shA = 0.0f; thrustNow = 0.0f;
     landedPad = pi;
-    snprintf(msg1, sizeof(msg1), "%s", perfectLand ? "ATTERRAGGIO PERFETTO!" : "LIVELLO COMPLETATO");
-    snprintf(msg2, sizeof(msg2), "+%d PUNTI  (x%d)", pts, p->mult);
-    snprintf(msg3, sizeof(msg3), "CARBURANTE +%d", refuel);
+    snprintf(msg1, sizeof(msg1), "%s", perfectLand ? T(S_LAND_PERFECT) : T(S_LAND_DONE));
+    snprintf(msg2, sizeof(msg2), T(S_LAND_PTS), pts, p->mult);
+    snprintf(msg3, sizeof(msg3), T(S_LAND_FUEL), refuel);
     for (i = 0; i < 40; i++) {
         float x = fxf(p->x0, p->x1);
         addPart(x, p->y - 1.0f, fxf(-0.6f, 0.6f), fxf(-2.4f, -0.6f), (int)fxf(30.0f, 60.0f), fxf(1.5f, 3.0f),
@@ -1513,13 +1539,13 @@ static int touchdownOk(void) {
     if (!fastV && !fastH) return 1;
     if (shocks && shVY <= landVY * 2.3f && fabsf(shVX) <= landVX * 2.0f) {
         shocks = 0;
-        popup(shX, shY - 18.0f, "AMMORTIZZATORI!", C_SHOCK);
+        popup(shX, shY - 18.0f, T(S_SHOCKS_USED), C_SHOCK);
         addRing(shX, shY + 9.0f, 1.6f, 28, C_SHOCK);
         audioSfx(SFX_SHIELD_HIT, panOf(shX));
         shake = 2.5f;
         return 1;
     }
-    doCrash(fastV ? "DISCESA TROPPO VELOCE" : "DERIVA LATERALE ECCESSIVA");
+    doCrash(fastV ? T(S_CRASH_FAST) : T(S_CRASH_DRIFT));
     return 0;
 }
 
@@ -1535,36 +1561,36 @@ static int checkCollision(void) {
         cv = ceilAt(wx);
         if (cv > 2.0f && wy <= cv) hitC = 1;
     }
-    if (hitC) { doCrash("SCHIANTO SUL SOFFITTO"); return 1; }
+    if (hitC) { doCrash(T(S_CRASH_CEILING)); return 1; }
     if (!hitG) return 0;
     flx = shX - 8.0f * c - 9.0f * s; fly = shY - 8.0f * s + 9.0f * c;
     frx = shX + 8.0f * c - 9.0f * s; fry = shY + 8.0f * s + 9.0f * c;
     for (i = 0; i < nPads; i++) if (footOn(flx, fly, frx, fry, &pads[i])) onPad = i;
     if (onPad >= 0) {
-        if (fabsf(angNorm(shA)) > angleLim) { doCrash("INCLINAZIONE ECCESSIVA"); return 1; }
+        if (fabsf(angNorm(shA)) > angleLim) { doCrash(T(S_CRASH_TILT)); return 1; }
         if (!touchdownOk()) return 1;
         doLand(onPad);
         return 1;
     }
     /* terreno qualsiasi: ci si puo' fermare se l'appoggio e' morbido e sulle zampe */
-    if (fuel <= 0.0f && shVY > landVY) { doCrash("CARBURANTE ESAURITO"); return 1; }
+    if (fuel <= 0.0f && shVY > landVY) { doCrash(T(S_CRASH_NOFUEL)); return 1; }
     gL = groundAt(flx); gR = groundAt(frx);
     slope = atan2f(gR - gL, frx - flx);
     /* prima i limiti di assetto e velocita' (messaggi piu' chiari), poi la geometria */
-    if (fly < gL - 6.0f || fry < gR - 6.0f) { doCrash("SCHIANTO AL SUOLO"); return 1; }
-    if (fabsf(slope) > 0.30f) { doCrash("TERRENO TROPPO RIPIDO"); return 1; }
-    if (fabsf(angNorm(shA - slope)) > angleLim) { doCrash("INCLINAZIONE ECCESSIVA"); return 1; }
+    if (fly < gL - 6.0f || fry < gR - 6.0f) { doCrash(T(S_CRASH_GROUND)); return 1; }
+    if (fabsf(slope) > 0.30f) { doCrash(T(S_CRASH_STEEP)); return 1; }
+    if (fabsf(angNorm(shA - slope)) > angleLim) { doCrash(T(S_CRASH_TILT)); return 1; }
     if (!touchdownOk()) return 1;
     for (i = 2; i < HULL_N; i++) {
         float wx = shX + HULL[i][0] * c - HULL[i][1] * s;
         float wy = shY + HULL[i][0] * s + HULL[i][1] * c;
-        if (wy > groundAt(wx) + 3.0f) { doCrash("SCHIANTO AL SUOLO"); return 1; }
+        if (wy > groundAt(wx) + 3.0f) { doCrash(T(S_CRASH_GROUND)); return 1; }
     }
     shA = slope;
     shY = (gL + gR) * 0.5f - 9.0f * cosf(slope);
     shVX = 0.0f; shVY = 0.0f; sitting = 1;
     audioSfx(SFX_SAFE_LAND, panOf(shX));
-    if (fabsf(shX - (startPad.x0 + startPad.x1) * 0.5f) > 40.0f) popup(shX, shY - 20.0f, "IN SOSTA", C_DIM);
+    if (fabsf(shX - (startPad.x0 + startPad.x1) * 0.5f) > 40.0f) popup(shX, shY - 20.0f, T(S_RESTING), C_DIM);
     return 1;
 }
 
@@ -1729,7 +1755,7 @@ static void updateEnemies(int active) {
                 addRing(shX, shY, 1.6f, 30, RGBA(90, 170, 255, 255));
                 for (k = 0; k < 24; k++) addPart(e->x, e->y, fxf(-2.0f, 2.0f), fxf(-2.0f, 2.0f), (int)fxf(20.0f, 45.0f), 2.6f, ec, P_GRAV);
                 score += 50 * level;
-                popup(e->x, e->y - 12.0f, "SCUDO!", RGBA(120, 190, 255, 255));
+                popup(e->x, e->y - 12.0f, T(S_SHIELD_HIT), RGBA(120, 190, 255, 255));
                 audioSfx(SFX_SHIELD_HIT, panOf(e->x));
                 shake = 3.0f;
                 continue;
@@ -1737,9 +1763,9 @@ static void updateEnemies(int active) {
             if (d < rr) {
                 e->alive = 0;
                 addRing(e->x, e->y, 1.8f, 26, enColor(e->type));
-                doCrash(e->type == EN_DRONE ? "ABBATTUTO DA UN DRONE" :
-                        (e->type == EN_MINE ? "MINA MAGNETICA" :
-                         (e->type == EN_HUNTER ? "SPERONATO DA UN CACCIATORE" : "SCHIANTO SU UNA TORRETTA")));
+                doCrash(e->type == EN_DRONE ? T(S_CRASH_DRONE) :
+                        (e->type == EN_MINE ? T(S_CRASH_MINE) :
+                         (e->type == EN_HUNTER ? T(S_CRASH_HUNTER) : T(S_CRASH_TURRET))));
                 return;
             }
         }
@@ -1762,12 +1788,12 @@ static void updateEnemies(int active) {
                 if (shield) {
                     shield = 0; invuln = 70;
                     addRing(shX, shY, 1.6f, 30, RGBA(90, 170, 255, 255));
-                    popup(shX, shY - 16.0f, "SCUDO!", RGBA(120, 190, 255, 255));
+                    popup(shX, shY - 16.0f, T(S_SHIELD_HIT), RGBA(120, 190, 255, 255));
                     audioSfx(SFX_SHIELD_HIT, panOf(shX));
                     shake = 3.0f;
                     continue;
                 }
-                doCrash("COLPITO DA UN PROIETTILE");
+                doCrash(T(S_CRASH_SHOT));
                 return;
             }
         }
@@ -1825,7 +1851,7 @@ static void updateWeapons(int active) {
         wpnLv = nl;
         if (hasGun || hasOrbit) {
             char b[32];
-            snprintf(b, sizeof(b), "ARMI LIVELLO %d!", wpnLv);
+            snprintf(b, sizeof(b), T(S_WEAPONS_UP), wpnLv);
             popup(shX, shY - 26.0f, b, C_GUN);
             audioSfx(SFX_UPGRADE, 0.0f);
         }
@@ -2048,37 +2074,37 @@ static void updateBonuses(int active) {
             if (b->type == BN_LIFE) {
                 if (lives < 6) lives++;
                 c = RGBA(255, 230, 120, 255);
-                popup(b->x, b->y - 14.0f, "+1 VITA!", c);
+                popup(b->x, b->y - 14.0f, T(S_BN_LIFE), c);
                 audioSfx(SFX_LIFE, panOf(b->x));
             } else if (b->type == BN_FUEL) {
                 fuel += 30.0f; if (fuel > 100.0f) fuel = 100.0f;
                 c = RGBA(190, 255, 80, 255);
-                popup(b->x, b->y - 14.0f, "+30 CARBURANTE", c);
+                popup(b->x, b->y - 14.0f, T(S_BN_FUEL), c);
                 audioSfx(SFX_FUEL, panOf(b->x));
             } else if (b->type == BN_GUN) {
                 hasGun = 1; gunA = shA - 1.5707963f; gunCd = 30;
                 c = C_GUN;
-                popup(b->x, b->y - 14.0f, "TORRETTA DI BORDO!", c);
+                popup(b->x, b->y - 14.0f, T(S_BN_GUN), c);
                 audioSfx(SFX_UPGRADE, panOf(b->x));
             } else if (b->type == BN_ORBIT) {
                 hasOrbit = 1;
                 c = C_ORB;
-                popup(b->x, b->y - 14.0f, "SCUDO ORBITALE!", c);
+                popup(b->x, b->y - 14.0f, T(S_BN_ORBIT), c);
                 audioSfx(SFX_UPGRADE, panOf(b->x));
             } else if (b->type == BN_BOMB) {
                 if (bombs < 3) bombs++;
                 c = C_BOMB;
-                popup(b->x, b->y - 14.0f, "BOMBA!  PREMI O", c);
+                popup(b->x, b->y - 14.0f, T(S_BN_BOMB), c);
                 audioSfx(SFX_SHIELD_ON, panOf(b->x));
             } else if (b->type == BN_SHOCK) {
                 shocks = 1;
                 c = C_SHOCK;
-                popup(b->x, b->y - 14.0f, "AMMORTIZZATORI", c);
+                popup(b->x, b->y - 14.0f, T(S_BN_SHOCKS), c);
                 audioSfx(SFX_SHIELD_ON, panOf(b->x));
             } else {
                 shield = 1;
                 c = RGBA(90, 170, 255, 255);
-                popup(b->x, b->y - 14.0f, "SCUDO ATTIVO", c);
+                popup(b->x, b->y - 14.0f, T(S_BN_SHIELD), c);
                 audioSfx(SFX_SHIELD_ON, panOf(b->x));
             }
             score += 25 * level;
@@ -2710,7 +2736,7 @@ static void drawHUD(void) {
 
     drawVignette();
     /* carburante */
-    text(10, 7, "CARBURANTE", 1, C_DIM);
+    text(10, 7, T(S_HUD_FUEL), 1, C_DIM);
     segs = (int)(fuel / 5.0f + 0.999f);
     for (i = 0; i < 20; i++) {
         unsigned c = i < segs ? fc : RGBA(40, 50, 64, 200);
@@ -2725,7 +2751,7 @@ static void drawHUD(void) {
     /* armi: livello e punti mancanti al prossimo */
     if (hasGun || hasOrbit) {
         float k = 1.0f;
-        snprintf(b, sizeof(b), "ARMI LV%d", wpnLv);
+        snprintf(b, sizeof(b), T(S_HUD_WEAPONS), wpnLv);
         text(10, 29, b, 1, C_GUN);
         if (wpnLv < WPN_MAXLV) {
             int a0 = WPN_PTS[wpnLv - 1], a1 = WPN_PTS[wpnLv];
@@ -2740,11 +2766,11 @@ static void drawHUD(void) {
     /* punteggio */
     snprintf(b, sizeof(b), "%d", score);
     text((SCR_W - textW(b, 2)) / 2, 6, b, 2, C_WHITE);
-    snprintf(b, sizeof(b), "RECORD %d", recScore > score ? recScore : score);
+    snprintf(b, sizeof(b), T(S_HUD_BEST), recScore > score ? recScore : score);
     textC(24, b, 1, C_DIM);
 
     /* livello e vite */
-    snprintf(b, sizeof(b), "LIVELLO %d", level);
+    snprintf(b, sizeof(b), T(S_HUD_LEVEL), level);
     textR(470, 7, b, 1, C_TXT);
     if (hardcore) text(470 - textW(b, 1) - 6 - textW("HC", 1), 7, "HC", 1, RGBA(255, 90, 70, 255));
     for (i = 0; i < lives && i < 6; i++) drawShipAt(462.0f - (float)i * 15.0f, 24.0f, 0.0f, 0.5f, 0.0f, 220);
@@ -2774,22 +2800,22 @@ static void drawHUD(void) {
         float vy = shVY, vx = shVX, ang = fabsf(angNorm(shA)) * 57.2958f;
         int okV = vy <= landVY, okH = fabsf(vx) <= landVX, okA = fabsf(angNorm(shA)) <= angleLim;
         char lim[16];
-        text(9, 218, "V.VERT", 1, C_DIM);
+        text(9, 218, T(S_HUD_VVERT), 1, C_DIM);
         fmt1(v, sizeof(v), vy); if (vy < 0.0f) { snprintf(b, sizeof(b), "-%s", v); } else snprintf(b, sizeof(b), "%s", v);
         text(54, 218, b, 1, okV ? C_GOOD : C_BAD);
         fmt1(lim, sizeof(lim), landVY); snprintf(b, sizeof(b), "MAX %s", lim); text(96, 218, b, 1, C_DIM);
 
-        text(9, 230, "V.ORIZ", 1, C_DIM);
+        text(9, 230, T(S_HUD_VHOR), 1, C_DIM);
         fmt1(v, sizeof(v), vx);
         text(54, 230, v, 1, okH ? C_GOOD : C_BAD);
         fmt1(lim, sizeof(lim), landVX); snprintf(b, sizeof(b), "MAX %s", lim); text(96, 230, b, 1, C_DIM);
 
-        text(9, 242, "ANGOLO", 1, C_DIM);
+        text(9, 242, T(S_HUD_ANGLE), 1, C_DIM);
         snprintf(b, sizeof(b), "%d%c", (int)(ang + 0.5f), 128);
         text(54, 242, b, 1, okA ? C_GOOD : C_BAD);
         snprintf(b, sizeof(b), "MAX %d%c", (int)(angleLim * 57.2958f + 0.5f), 128); text(96, 242, b, 1, C_DIM);
 
-        text(9, 254, "QUOTA", 1, C_DIM);
+        text(9, 254, T(S_HUD_ALT), 1, C_DIM);
         snprintf(b, sizeof(b), "%d", (int)(alt < 0.0f ? 0.0f : alt));
         text(54, 254, b, 1, C_TXT);
         if (okV && okH && okA && alt < 60.0f && (tick / 10) % 2 == 0) text(96, 254, "OK", 1, C_GOOD);
@@ -2816,17 +2842,17 @@ static void drawHUD(void) {
         char g[16];
         a = clampi(a, 0, 255);
         rect(0, 74, SCR_W, 58, RGBA(0, 0, 0, a * 100 / 255));
-        snprintf(b, sizeof(b), "LIVELLO %d", level);
+        snprintf(b, sizeof(b), T(S_HUD_LEVEL), level);
         textGlowC(80, b, 3, colA(RGBA(230, 250, 255, 255), a), colA(pal->glow, a));
         textC(106, levelHint(level), 1, colA(C_MSG, a));
         fmt1(g, sizeof(g), gravity / 0.034f);
-        snprintf(b, sizeof(b), sitting ? "GRAVITA %s G  %c  X DECOLLA  %c  TRIANGOLO STUDIA LA MAPPA" : "GRAVITA %s G", g, 129, 129);
+        snprintf(b, sizeof(b), sitting ? T(S_BANNER_SIT) : T(S_BANNER_FLY), g, 129, 129);
         textC(119, b, 1, colA(C_DIM, a));
     }
     if (fuel <= 0.0f && state == ST_PLAY) {
-        if ((tick / 12) % 2 == 0) textC(64, "SERBATOIO VUOTO!", 2, C_BAD);
+        if ((tick / 12) % 2 == 0) textC(64, T(S_FUEL_EMPTY), 2, C_BAD);
     } else if (fuel <= 20.0f && state == ST_PLAY && (tick / 20) % 2 == 0) {
-        textC(64, "CARBURANTE BASSO", 1, C_BAD);
+        textC(64, T(S_FUEL_LOW), 1, C_BAD);
     }
 }
 
@@ -2856,28 +2882,35 @@ static void drawSubtitle(float top) {
     texRect(TX_TS, BL_ALPHA, 240.0f - 256.0f, top - 6.0f, 512.0f, 32.0f, 512.0f, 32.0f, RGBA(255, 210, 60, 255));
 }
 
-static void drawTitle(void) {
-    char b[64];
+/* sfondo del titolo: il pianeta che scorre lentamente */
+static void drawTitleBg(void) {
     float t = (float)tick;
-    int i, lk = !shipUnlocked(selShip);
     camX = 240.0f + (0.5f - 0.5f * cosf(t * 0.0025f)) * (worldW - 480.0f);
     drawWorld(0);
     rectG(0, 0, SCR_W, 130, RGBA(0, 0, 0, 160), RGBA(0, 0, 0, 40), BL_ALPHA);
     rectG(0, 130, SCR_W, 142, RGBA(0, 0, 0, 40), RGBA(0, 0, 0, 190), BL_ALPHA);
+}
+
+static void drawTitle(void) {
+    char b[64];
+    float t = (float)tick;
+    int i, lk = !shipUnlocked(selShip);
+    drawTitleBg();
+    text(SCR_W - 6 - textW(T(S_SET_HINT), 1), 6, T(S_SET_HINT), 1, C_DIM);
     drawLogo(14.0f);
     drawSubtitle(102.0f);
 
     /* navicella scelta */
     drawShipN(selShip, lk, 240.0f, 139.0f + sinf(t * 0.05f) * 2.0f, sinf(t * 0.02f) * 0.15f, 1.4f,
               lk ? 0.0f : 0.5f + 0.3f * sinf(t * 0.3f), 255);
-    if (lk) snprintf(b, sizeof(b), "<  %s  %c  SERVONO %d PUNTI TOTALI  >", SHIPS[selShip].name, 129, SHIPS[selShip].unlock);
-    else snprintf(b, sizeof(b), "<  %s  >", SHIPS[selShip].name);
+    if (lk) snprintf(b, sizeof(b), T(S_SHIP_LOCKED_LINE), shipName(selShip), 129, SHIPS[selShip].unlock);
+    else snprintf(b, sizeof(b), "<  %s  >", shipName(selShip));
     textC(167, b, 1, lk ? C_DIM : colMix(shipGlowOf(selShip), C_WHITE, 0.4f));
-    if ((tick / 30) % 2 == 0) textC(183, lk ? "NAVICELLA BLOCCATA" : "PREMI START", 2, lk ? C_BAD : C_MSG);
+    if ((tick / 30) % 2 == 0) textC(183, lk ? T(S_SHIP_LOCKED) : T(S_PRESS_START), 2, lk ? C_BAD : C_MSG);
 
     /* punteggi */
     {
-        static const char *LB[4] = { "RECORD", "LIVELLO MAX", "SERIE", "PUNTI TOTALI" };
+        const char *LB[4] = { T(S_ST_RECORD), T(S_ST_MAXLEVEL), T(S_ST_STREAK), T(S_ST_TOTAL) };
         int val[4];
         unsigned vc[4];
         val[0] = recScore; val[1] = recLevel; val[2] = recStreak; val[3] = totalPts;
@@ -2894,10 +2927,10 @@ static void drawTitle(void) {
         char m[40];
         float x;
         int w1, w2;
-        snprintf(m, sizeof(m), "SU/GIU  < %s >", hardcore ? "HARDCORE" : "NORMALE");
-        if (hardcore) snprintf(b, sizeof(b), "  %c  SI PARTE SEMPRE DAL LIVELLO 1", 129);
-        else if (maxStartLevel() > 1) snprintf(b, sizeof(b), "  %c  L/R: LIVELLO DI PARTENZA < %d >", 129, startLevel);
-        else snprintf(b, sizeof(b), "  %c  AL GAME OVER RIPARTI DAL LIVELLO RAGGIUNTO", 129);
+        snprintf(m, sizeof(m), T(S_MODE_LINE), hardcore ? T(S_MODE_HARD) : T(S_MODE_NORMAL));
+        if (hardcore) snprintf(b, sizeof(b), T(S_MODE_HARD_INFO), 129);
+        else if (maxStartLevel() > 1) snprintf(b, sizeof(b), T(S_MODE_LEVEL_SEL), 129, startLevel);
+        else snprintf(b, sizeof(b), T(S_MODE_NORMAL_INFO), 129);
         w1 = textW(m, 1); w2 = textW(b, 1);
         x = (float)((SCR_W - w1 - w2) / 2);
         text(x, 252, m, 1, hardcore ? RGBA(255, 100, 80, 255) : C_GOOD);
@@ -2907,12 +2940,12 @@ static void drawTitle(void) {
 
 static const char *levelHint(int L) {
     switch (L) {
-    case 1: return "ATTERRA SU UNA BASE: VERDE, GIALLA O ROSSA";
-    case 2: return "DRONI DI PATTUGLIA  -  RACCOGLI LE CELLE F";
-    case 3: return "MINE E GUGLIE  -  INSEGUI LA STELLA: +1 VITA";
-    case 4: return "BASI IN CAVERNA  -  SCUDO E AMMORTIZZATORI";
-    case 5: return "NUOVO: CACCIATORI  -  O FA ESPLODERE LA BOMBA";
-    default: return "PIU NEMICI, TERRENO PIU AGGRESSIVO";
+    case 1: return T(S_HINT_1);
+    case 2: return T(S_HINT_2);
+    case 3: return T(S_HINT_3);
+    case 4: return T(S_HINT_4);
+    case 5: return T(S_HINT_5);
+    default: return T(S_HINT_N);
     }
 }
 
@@ -2932,7 +2965,7 @@ static void drawCrash(void) {
     if (stateT > 20) {
         rect(0, 90, SCR_W, 46, RGBA(0, 0, 0, 110));
         textGlowC(96, crashWhy, 2, RGBA(255, 210, 200, 255), C_BAD);
-        snprintf(b, sizeof(b), lives > 1 ? "VITE RIMASTE: %d" : "ULTIMA NAVICELLA PERSA", lives - 1);
+        snprintf(b, sizeof(b), lives > 1 ? T(S_LIVES_LEFT) : T(S_LAST_SHIP), lives - 1);
         textC(118, b, 1, C_DIM);
     }
     if (stateT > 100) dimScreen(clampi((stateT - 100) * 14, 0, 255));
@@ -2942,22 +2975,22 @@ static void drawGameOver(void) {
     char b[64];
     drawWorld(0);
     dimScreen(150);
-    textGlowC(56, "MISSIONE FALLITA", 3, RGBA(255, 220, 210, 255), C_BAD);
+    textGlowC(56, T(S_GO_TITLE), 3, RGBA(255, 220, 210, 255), C_BAD);
     textC(90, crashWhy, 1, C_DIM);
-    snprintf(b, sizeof(b), "PUNTI: %d", score);
+    snprintf(b, sizeof(b), T(S_GO_POINTS), score);
     textC(116, b, 2, C_WHITE);
-    snprintf(b, sizeof(b), "LIVELLO RAGGIUNTO: %d", level);
+    snprintf(b, sizeof(b), T(S_GO_LEVEL), level);
     textC(140, b, 1, C_TXT);
-    snprintf(b, sizeof(b), "RECORD: %d PUNTI  %c  LIVELLO %d", recScore, 129, recLevel);
+    snprintf(b, sizeof(b), T(S_GO_RECORD), recScore, 129, recLevel);
     textC(160, b, 1, C_WARNC);
-    if (newRecord && (tick / 15) % 2 == 0) textC(178, "NUOVO RECORD!", 2, C_MSG);
+    if (newRecord && (tick / 15) % 2 == 0) textC(178, T(S_GO_NEWREC), 2, C_MSG);
     if (unlockedNow >= 0) {
-        snprintf(b, sizeof(b), "NUOVA NAVICELLA SBLOCCATA: %s", SHIPS[unlockedNow].name);
+        snprintf(b, sizeof(b), T(S_GO_UNLOCK), shipName(unlockedNow));
         textC(198, b, 1, colMix(shipGlowOf(unlockedNow), C_WHITE, 0.3f));
     }
     if (stateT > 40) {
-        if (hardcore) snprintf(b, sizeof(b), "HARDCORE  %c  START: RICOMINCIA DAL LIVELLO 1    SELECT: MENU", 129);
-        else snprintf(b, sizeof(b), "START: RIPARTI DAL LIVELLO %d    SELECT: MENU", level);
+        if (hardcore) snprintf(b, sizeof(b), T(S_GO_HARD), 129);
+        else snprintf(b, sizeof(b), T(S_GO_NORMAL), level);
         textC(222, b, 1, hardcore ? RGBA(255, 120, 100, 255) : C_DIM);
     }
 }
@@ -2968,8 +3001,8 @@ static void drawStudy(void) {
     drawWorld(1);
     drawHUD();
     rect(0, 40, SCR_W, 26, RGBA(0, 0, 0, 120));
-    textC(44, "STUDIO MAPPA", 1, C_MSG);
-    textC(55, "SX/DX: SCORRI   TRIANGOLO: TORNA A GIOCARE", 1, C_DIM);
+    textC(44, T(S_STUDY_TITLE), 1, C_MSG);
+    textC(55, T(S_STUDY_HELP), 1, C_DIM);
     /* barra di posizione nel livello */
     rect(140, 69, 200, 2, RGBA(80, 100, 130, 160));
     rect(140.0f + 196.0f * clampf(k, 0.0f, 1.0f), 67, 4, 6, C_MSG);
@@ -2979,8 +3012,29 @@ static void drawPause(void) {
     drawWorld(1);
     drawHUD();
     dimScreen(150);
-    textGlowC(100, "PAUSA", 3, C_WHITE, pal->glow);
-    textC(140, "START: RIPRENDI    SELECT: MENU", 1, C_TXT);
+    textGlowC(100, T(S_PAUSE), 3, C_WHITE, pal->glow);
+    textC(140, T(S_PAUSE_HELP), 1, C_TXT);
+}
+
+/* impostazioni (dal titolo con TRIANGOLO): per ora la lingua */
+#define SET_N 2
+static int setSel;
+static void drawSettings(void) {
+    int i;
+    drawTitleBg();
+    dimScreen(110);
+    textGlowC(52, T(S_SET_TITLE), 3, C_WHITE, pal->glow);
+    for (i = 0; i < SET_N; i++) {
+        char b[64];
+        int on = (i == setSel);
+        float y = 112.0f + 34.0f * (float)i;
+        unsigned c = on ? C_WHITE : C_DIM;
+        if (i == 0) snprintf(b, sizeof(b), on ? "%s   < %s >" : "%s     %s  ", T(S_SET_LANG), T(S_LANG_NAME));
+        else snprintf(b, sizeof(b), "%s", T(S_SET_BACK));
+        if (on) { int w = textW(b, 2) + 24; rect((float)((SCR_W - w) / 2), y - 7.0f, (float)w, 28, RGBA(60, 140, 255, 40)); }
+        textC(y, b, 2, on ? colMix(C_MSG, C_WHITE, 0.5f) : c);
+    }
+    textC(240, T(S_SET_HELP), 1, C_DIM);
 }
 
 /* ==========================================================================
@@ -3099,6 +3153,7 @@ static void renderFrame(void) {
     case ST_PLAY:     drawWorld(1); drawHUD(); PSEC(6); if (dbgOverview) drawOverview(); break;
     case ST_PAUSE:    drawPause(); break;
     case ST_STUDY:    drawStudy(); break;
+    case ST_SETTINGS: drawSettings(); break;
     case ST_LANDED:   drawLanded(); break;
     case ST_CRASH:    drawCrash(); break;
     case ST_GAMEOVER: drawGameOver(); break;
@@ -3184,6 +3239,11 @@ int main(int argc, char **argv) {
                 selShip = (selShip + ((press & PSP_CTRL_RIGHT) ? 1 : NSHIPS - 1)) % NSHIPS;
                 audioSfx(SFX_UI, 0.0f);
             }
+            if (press & PSP_CTRL_TRIANGLE) {
+                state = ST_SETTINGS; stateT = 0; setSel = 0;
+                audioSfx(SFX_UI, 0.0f);
+                break;
+            }
             if (press & (PSP_CTRL_START | PSP_CTRL_CROSS)) {
                 if (shipUnlocked(selShip)) {
                     if (curShip != selShip) { curShip = selShip; saveRecord(); }
@@ -3219,7 +3279,7 @@ int main(int argc, char **argv) {
             updateWeapons(state == ST_PLAY);
             updateBonuses(state == ST_PLAY);
             if (state == ST_PLAY && sitting && fuel <= 0.0f) {
-                if (++stuckT > 100) doCrash("CARBURANTE ESAURITO");
+                if (++stuckT > 100) doCrash(T(S_CRASH_NOFUEL));
             }
             if (state == ST_PLAY && fuel > 0.0f && fuel < 15.0f && !sitting) {
                 if (--alarmT <= 0) { audioSfx(SFX_ALARM, 0.0f); alarmT = 75; }
@@ -3244,6 +3304,22 @@ int main(int argc, char **argv) {
             }
 #endif
             updateCamera(1);
+            break;
+        case ST_SETTINGS:
+            updateEnemies(0); updateFx();
+            if (press & PSP_CTRL_UP) { setSel = (setSel + SET_N - 1) % SET_N; audioSfx(SFX_UI, 0.0f); }
+            if (press & PSP_CTRL_DOWN) { setSel = (setSel + 1) % SET_N; audioSfx(SFX_UI, 0.0f); }
+            if (setSel == 0 && (press & (PSP_CTRL_LEFT | PSP_CTRL_RIGHT | PSP_CTRL_CROSS))) {
+                lang = (lang + ((press & PSP_CTRL_LEFT) ? NLANG - 1 : 1)) % NLANG;
+                langSaved = 1;
+                saveRecord();
+                audioSfx(SFX_UI, 0.0f);
+            }
+            if ((press & (PSP_CTRL_CIRCLE | PSP_CTRL_TRIANGLE | PSP_CTRL_START)) ||
+                (setSel == SET_N - 1 && (press & PSP_CTRL_CROSS))) {
+                state = ST_TITLE; stateT = 0;
+                audioSfx(SFX_UI, 0.0f);
+            }
             break;
         case ST_STUDY: {
             float sp = 0.0f;

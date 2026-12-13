@@ -9,7 +9,7 @@ LIB="-L$PSPDEV/psp/lib -L$PSPDEV/psp/sdk/lib"
 CF="-O2 -Wall -Wextra -Wno-unused-parameter -D_PSP_FW_VERSION=600 ${EXTRA_CFLAGS:-} $INC"
 psp-gcc $CF -c -o main.o main.c
 psp-gcc $CF -ffast-math -c -o audio.o audio.c
-psp-gcc main.o audio.o -o neonlander.elf $LIB -Wl,-zmax-page-size=128 -lpspgu -lpspge -lpspdisplay -lpspctrl -lpsppower -lpspaudio -lm
+psp-gcc main.o audio.o -o neonlander.elf $LIB -Wl,-zmax-page-size=128 -lpspgu -lpspge -lpspdisplay -lpspctrl -lpsppower -lpsputility -lpspaudio -lm
 psp-fixup-imports neonlander.elf
 mksfoex -d MEMSIZE=1 'Neon Lander' PARAM.SFO
 psp-strip neonlander.elf -o neonlander_strip.elf

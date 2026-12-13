@@ -47,6 +47,9 @@ interrompe mai, e ogni partita è un pianeta nuovo da scoprire.
 - **Colonna sonora space-techno** ed effetti sonori creati in tempo reale, con
   musica, icona e sfondo anche nel menu della PSP.
 
+Il gioco è in italiano e in inglese: segue la lingua della PSP e la puoi cambiare dal
+menu Impostazioni (Triangolo nella schermata del titolo).
+
 ## Comandi
 
 | Tasto | Azione |
@@ -58,7 +61,8 @@ interrompe mai, e ogni partita è un pianeta nuovo da scoprire.
 | Triangolo | Studio della mappa (frecce per scorrere) |
 | Start | Pausa |
 
-Nel menu: Sinistra/Destra sceglie la navicella, Su/Giù la modalità, L/R il livello di partenza.
+Nel menu: Sinistra/Destra sceglie la navicella, Su/Giù la modalità, L/R il livello di partenza,
+Triangolo apre le impostazioni (lingua).
 
 ## Installazione
 
@@ -95,8 +99,9 @@ navicella indistruttibile (usata per gli screenshot).
 | `main.c` | gioco, generazione dei livelli, rendering con sceGu |
 | `audio.c` / `audio.h` | sintetizzatore: musica ed effetti in tempo reale |
 | `title_tex.h` | logo e sottotitolo come texture (generati da `tools/title`) |
+| `lang.h` | testi del gioco in tutte le lingue (generato da `tools/lang` da `it.json` / `en.json`) |
 | `ICON0.PNG`, `PIC1.PNG`, `SND0.AT3` | icona, sfondo e musica del menu XMB |
-| `tools/` | test audio su PC, render della musica del menu, generatore del logo |
+| `tools/` | test audio su PC, render della musica del menu, generatori del logo e dei testi |
 
 ## Crediti
 
