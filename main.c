@@ -1,6 +1,6 @@
 /* ==========================================================================
  * NEON LANDER PSP
- * Lander vettoriale al neon per PSP. Rendering hardware con la GPU (sceGu):
+ * Gioco arcade di atterraggio al neon per PSP. Rendering hardware con la GPU (sceGu):
  * linee con alone additivo, sfumature, parallasse, particelle.
  *
  * Mondo procedurale continuo: ogni livello parte dalla base su cui sei

@@ -2,12 +2,17 @@
   <img src="docs/locandina.jpg" alt="Locandina di Neon Lander" width="420">
 </p>
 
-# Neon Lander PSP
+# Neon Lander
 
-Un lander vettoriale al neon per **PlayStation Portable**, scritto in C con il PSPSDK
-e disegnato interamente dalla GPU della PSP. Atterra piano e dritto, sopravvivi, e
-riparti da lì: il mondo è procedurale e continuo, ogni livello comincia dalla base
-su cui sei appena atterrato.
+**Un gioco arcade di atterraggio per PSP, tutto luci al neon.**
+
+Sei ai comandi di un piccolo modulo spaziale e hai un solo obiettivo: posarti
+sulla base, piano e dritto, prima che finisca il carburante. Sembra facile.
+Poi arrivano le montagne a picco, le gole strette, le grotte, i droni di pattuglia,
+le mine che ti inseguono e le torrette che ti prendono di mira.
+
+Ogni atterraggio è il punto di partenza del livello successivo: il viaggio non si
+interrompe mai, e ogni partita è un pianeta nuovo da scoprire.
 
 <p align="center">
   <img src="docs/screenshots/01_titolo.png" width="48%">
@@ -18,22 +23,27 @@ su cui sei appena atterrato.
   <img src="docs/screenshots/06_atterraggio.png" width="48%">
 </p>
 
-## Caratteristiche
+## Il gioco
 
-- **Mondo procedurale senza fine**: montagne, guglie, altopiani, canyon e basi in
-  caverna; la difficoltà cresce livello dopo livello.
-- **Tre basi per livello** (x1, x2, x3): più è difficile la base, più punti e
-  carburante ricevi. Puoi anche posarti piano su qualsiasi terreno per riprendere fiato.
-- **Nemici**: droni di pattuglia, mine magnetiche, cacciatori che sparano e torrette di terra.
-- **Bonus**: stella arcobaleno (+1 vita), celle di carburante, scudo, ammortizzatori e
-  bomba a onda d'urto.
-- **Armi di bordo permanenti**: torretta a mira automatica e scudo orbitale, che si
-  potenziano con i punti della partita.
-- **Sei navicelle** sbloccabili con i punti totali.
-- **Modalità Normale e Hardcore**, record, livello massimo, serie più lunga.
-- **Studio della mappa** per pianificare la rotta.
-- **Colonna sonora space-techno ed effetti** sintetizzati in tempo reale; icona,
-  sfondo e musica nel menu XMB.
+- **Un viaggio senza fine.** I livelli sono sempre diversi e sempre più duri:
+  vette altissime, canyon, altopiani e basi nascoste in caverna.
+- **Scegli il rischio.** In ogni livello ci sono tre basi: la verde è facile, la gialla
+  vale il doppio, la rossa il triplo, con più punti e più carburante. Se sei in
+  difficoltà puoi posarti piano su qualsiasi terreno e riprendere fiato.
+- **Cieli sempre più ostili.** Droni, mine magnetiche, cacciatori che sparano e
+  torrette di terra: a ogni livello ce ne sono di più.
+- **Bonus lungo la rotta.** Insegui la stella arcobaleno per una vita in più,
+  raccogli carburante, scudi, ammortizzatori per gli atterraggi bruschi e bombe che
+  spazzano via i nemici con un'onda d'urto.
+- **Armi tutte tue.** Trova la torretta di bordo, che mira da sola, e lo scudo
+  orbitale, che respinge i colpi. Più punti fai, più diventano potenti.
+- **Sei navicelle da sbloccare**, ognuna con la sua forma e il suo colore.
+- **Normale o Hardcore**: nella prima riparti dal livello in cui hai perso, nella
+  seconda ogni game over ti riporta al livello 1. Batti il record, il livello massimo
+  e la serie più lunga.
+- **Studia la mappa** prima di partire per scegliere la rotta migliore.
+- **Colonna sonora space-techno** ed effetti sonori creati in tempo reale, con
+  musica, icona e sfondo anche nel menu della PSP.
 
 ## Comandi
 
@@ -50,11 +60,17 @@ Nel menu: Sinistra/Destra sceglie la navicella, Su/Giù la modalità, L/R il liv
 
 ## Installazione
 
-Serve una PSP con custom firmware (testato su 6.xx). Compila il gioco (vedi sotto) e
-copia `EBOOT.PBP` in `ms0:/PSP/GAME/NEON/EBOOT.PBP` sulla Memory Stick.
-Funziona anche su PPSSPP.
+Serve una PSP con custom firmware (provato su 6.xx).
 
-## Compilazione
+1. Scarica l'ultima versione dalla pagina [Releases](https://github.com/poty87/neon-lander-psp/releases).
+2. Estrai lo zip nella radice della Memory Stick: il gioco finisce in `PSP/GAME/NEON/EBOOT.PBP`.
+3. Avvialo dal menu Gioco della PSP.
+
+Funziona anche sull'emulatore PPSSPP: basta aprire `EBOOT.PBP`.
+
+## Per sviluppatori
+
+### Compilazione
 
 Richiede il [PSPSDK / pspdev](https://github.com/pspdev/pspdev) e `bash`.
 
@@ -70,7 +86,7 @@ Opzioni utili: `-DNL_PROF` mostra a schermo i tempi di CPU e GPU di ogni fotogra
 `-DNL_SOFTTEST` toglie i limiti di velocità di atterraggio, `-DNL_GOD` rende la
 navicella indistruttibile (usata per gli screenshot).
 
-## Struttura
+### Struttura
 
 | File | Contenuto |
 |---|---|
