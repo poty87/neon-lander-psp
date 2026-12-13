@@ -1,0 +1,23 @@
+# build
+*.o
+*.elf
+*.prx
+EBOOT.PBP
+PARAM.SFO
+# salvataggi e log locali
+*.SAV
+*.txt
+*.bat
+# backup e versioni vecchie
+main_*.c
+*_v1_hermes.*
+make_icon.py
+# file di lavoro
+snd0.wav
+deploy/
+tools/psplink/
+tools/psplink_dl/
+tools/atracdenc/
+tools/title/raw*.png
+tools/title/preview.png
+locandina.png
