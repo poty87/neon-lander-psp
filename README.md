@@ -4,7 +4,7 @@
 
 # Neon Lander
 
-**English** · [Italiano](README.it.md)
+**English** · [Italiano](README.it.md) · [⬇ Download](https://github.com/poty87/neon-lander-psp/releases/latest) · [☕ Buy me a coffee](https://buymeacoffee.com/poty87) · [PayPal](https://paypal.me/poty87)
 
 **An arcade landing game for the PSP, all neon lights.**
 
@@ -107,6 +107,11 @@ The logo and poster use the [Orbitron](https://fonts.google.com/specimen/Orbitro
 [Silkscreen](https://fonts.google.com/specimen/Silkscreen) fonts (SIL Open Font License).
 The menu music was converted to ATRAC3 with
 [atracdenc](https://github.com/dcherednik/atracdenc).
+
+## Support the project
+
+Neon Lander is free and will stay free: no ads, no in-game purchases. If you enjoy it and you would like to
+help me spend more time on it, you can [buy me a coffee](https://buymeacoffee.com/poty87) or donate with [PayPal](https://paypal.me/poty87). Thank you! ☕
 
 ## License
 
